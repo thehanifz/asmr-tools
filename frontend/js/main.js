@@ -46,12 +46,8 @@ activateTool('crop');
 
 // ── Auto Cleanup ──────────────────────────────────────────────────
 document.getElementById('btnAutoCleanup')?.addEventListener('click', async () => {
-  if (!AppState.workspaceDir) {
-    toast('Workspace belum aktif. Buka file video/audio dulu.', 'error');
-    return;
-  }
-  
-  if (!confirm(`Hapus semua file temporary (_tmp_*) di workspace ini?\n\n${AppState.workspaceDir}`)) {
+  const target = AppState.workspaceDir || 'folder media (bawaan)';
+  if (!confirm(`Hapus semua file temporary (_tmp_*, crop_*, loop_ba_*)?\n\nTarget: ${target}`)) {
     return;
   }
 

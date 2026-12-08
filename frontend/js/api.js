@@ -113,6 +113,7 @@ function pickServerFiles(kind, multi = false, src = "all") {
               try {
                 const res = await fetch(`${BASE}/api/library/files?path=${encodeURIComponent(item.path)}`, { method: "DELETE" });
                 const d = await res.json();
+                if (res.status === 404) { selected.delete(item.path); load(); return; }
                 if (!res.ok || d.error) throw new Error(d.error || "Gagal menghapus");
                 selected.delete(item.path);
                 load();
