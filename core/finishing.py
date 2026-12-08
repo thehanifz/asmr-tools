@@ -31,8 +31,26 @@ MOOD_LINE = "Pure nature sounds for sleep and relaxation"
 BLUE_STRIP = (124, 199, 255)   # #7CC7FF badge + strip bawah
 BLUE_TEXT = (170, 216, 255)    # #AAD8FF baris elemen suara di thumbnail
 NAVY = (10, 35, 60)            # #0A233C teks di dalam badge
-FONT_BOLD = "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
-FONT_REG = "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf"
+def _resolve_font(name: str, system_path: str) -> str:
+    """Font dibundel di repo (assets/fonts) agar jalan di semua OS —
+    path sistem Linux saja membuat finishing gagal di Windows
+    ('cannot open resource'). Fallback: font sistem bila ada."""
+    bundled = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "assets", "fonts", name)
+    if os.path.exists(bundled):
+        return bundled
+    if os.path.exists(system_path):
+        return system_path
+    return bundled
+
+
+FONT_BOLD = _resolve_font(
+    "LiberationSans-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf")
+FONT_REG = _resolve_font(
+    "LiberationSans-Regular.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf")
 
 # ── Label tampilan untuk file pustaka ───────────────────────────────────
 # stem (tanpa awalan grup) -> (label intro, label thumbnail)
