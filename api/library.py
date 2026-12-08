@@ -6,6 +6,7 @@ tambahan). Durations are probed once with ffprobe and cached on disk
 next to the library so repeat calls are instant.
 """
 import json
+import mimetypes
 import os
 import subprocess
 
@@ -85,6 +86,7 @@ MEDIA_VIDEO_DIR = os.path.join(REPO_ROOT, "media", "video")
 MEDIA_AUDIO_DIR = os.path.join(REPO_ROOT, "media", "audio")
 MEDIA_CACHE_FILE = os.path.join(REPO_ROOT, "media", ".durations.json")
 VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v"}
+IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 
 
 def _scan_media(folder, exts, cache, cache_prefix):
@@ -165,7 +167,7 @@ async def library_delete_file(path: str):
     if not os.path.isfile(full):
         return JSONResponse({"error": "Berkas tidak ditemukan"}, status_code=404)
     ext = os.path.splitext(full)[1].lower()
-    if ext not in VIDEO_EXTS | AUDIO_EXTS:
+    if ext not in VIDEO_EXTS | AUDIO_EXTS | IMAGE_EXTS:
         return JSONResponse({"error": "Bukan berkas media"}, status_code=400)
     try:
         os.remove(full)
@@ -188,7 +190,7 @@ async def library_stream(path: str, request: Request, dl: int = 0):
     if not full.startswith(media_root + os.sep) or not os.path.isfile(full):
         return JSONResponse({"error": "Berkas di luar folder media"}, status_code=403)
     ext = os.path.splitext(full)[1].lower()
-    if ext not in VIDEO_EXTS | AUDIO_EXTS:
+    if ext not in VIDEO_EXTS | AUDIO_EXTS | IMAGE_EXTS:
         return JSONResponse({"error": "Bukan berkas media"}, status_code=400)
 
     size = os.path.getsize(full)
@@ -228,7 +230,8 @@ async def library_stream(path: str, request: Request, dl: int = 0):
         headers["Content-Disposition"] = (
             f'attachment; filename="{os.path.basename(full)}"'
         )
-    media_type = "video/mp4" if ext in VIDEO_EXTS else "audio/mpeg"
+    media_type = (mimetypes.guess_type(full)[0]
+                  or ("video/mp4" if ext in VIDEO_EXTS else "audio/mpeg"))
     return StreamingResponse(_chunks(), status_code=status,
                              headers=headers, media_type=media_type)
 
