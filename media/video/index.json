@@ -42,5 +42,49 @@
     "size_str": "9.0 MB",
     "thumbnail": "media/video/thumbs/Waterfall_flowing_in_forest_a082f2b6.jpg",
     "has_audio": true
+  },
+  {
+    "filename": "Rain_falling_on_village_porch_edc219d6.mp4",
+    "title": "Rain_falling_on_village_porch_edc219d6",
+    "duration": 15.04,
+    "width": 1280,
+    "height": 720,
+    "size": 5816039,
+    "size_str": "5.5 MB",
+    "thumbnail": "media/video/thumbs/Rain_falling_on_village_porch_edc219d6.jpg",
+    "has_audio": true
+  },
+  {
+    "filename": "upscaled_4k.mp4",
+    "title": "upscaled_4k",
+    "duration": 15.0,
+    "width": 3840,
+    "height": 2160,
+    "size": 57961334,
+    "size_str": "55.3 MB",
+    "thumbnail": "media/video/thumbs/upscaled_4k.jpg",
+    "has_audio": true
+  },
+  {
+    "filename": "Moon_reflecting_on_lake_a3032f5e.mp4",
+    "title": "Moon_reflecting_on_lake_a3032f5e",
+    "duration": 15.04,
+    "width": 1280,
+    "height": 720,
+    "size": 5526844,
+    "size_str": "5.3 MB",
+    "thumbnail": "media/video/thumbs/Moon_reflecting_on_lake_a3032f5e.jpg",
+    "has_audio": true
+  },
+  {
+    "filename": "Untitled_Scene_12-08_10_47_06_1a622d29.mp4",
+    "title": "Untitled_Scene_12-08_10_47_06_1a622d29",
+    "duration": 15.04,
+    "width": 1280,
+    "height": 720,
+    "size": 5569508,
+    "size_str": "5.3 MB",
+    "thumbnail": "media/video/thumbs/Untitled_Scene_12-08_10_47_06_1a622d29.jpg",
+    "has_audio": true
   }
 ]

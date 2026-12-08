@@ -103,17 +103,37 @@ export function consumeSSE(url, payload, logId, progressWrapId, progressFillId, 
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-    }).then(res => {
+    }).then(async res => {
+      if (!res.ok) {
+        let msg = `HTTP ${res.status}`;
+        try {
+          const errBody = await res.json();
+          if (errBody?.error) msg = errBody.error;
+        } catch {}
+        logAppend(logId, `✗ ${msg}`, "error");
+        progressDone(progressWrapId, progressFillId, progressLabelId, "Error");
+        resolve({ ok: false, error: msg, finalData: null });
+        return;
+      }
+
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
       let finalData = null;
+      let settled = false;
+      const doneResolve = (val) => {
+        if (settled) return;
+        settled = true;
+        resolve(val);
+      };
 
       function read() {
         reader.read().then(({ done, value }) => {
           if (done) {
-            progressDone(progressWrapId, progressFillId, progressLabelId);
-            resolve({ ok: true, finalData });
+            if (!settled) {
+              progressDone(progressWrapId, progressFillId, progressLabelId);
+              doneResolve({ ok: true, finalData });
+            }
             return;
           }
           buffer += decoder.decode(value, { stream: true });
@@ -123,7 +143,23 @@ export function consumeSSE(url, payload, logId, progressWrapId, progressFillId, 
             if (!part.startsWith("data: ")) continue;
             try {
               const data = JSON.parse(part.slice(6));
-              if (data.log) {
+              if (typeof data.progress === "number" && data.status !== "error") {
+                const fill = document.getElementById(progressFillId);
+                const lbl = document.getElementById(progressLabelId);
+                const pct = Math.max(0, Math.min(100, Math.round(data.progress)));
+                if (fill) {
+                  fill.classList.remove("indeterminate");
+                  fill.style.width = `${pct}%`;
+                }
+                if (lbl) lbl.textContent = `Memproses... ${pct}%`;
+              }
+              if (data.status === "error") {
+                const errMsg = data.log || `Error (code ${data.code})`;
+                logAppend(logId, data.log ? data.log : `✗ Error (code ${data.code})`, "error");
+                progressDone(progressWrapId, progressFillId, progressLabelId, "Error");
+                doneResolve({ ok: false, error: errMsg, finalData: null });
+                return;
+              } else if (data.log) {
                 logAppend(logId, data.log);
               } else if (data.status === "done" || data.status === "all_done") {
                 // Event "done" penutup dari runner ffmpeg tidak membawa
@@ -132,10 +168,6 @@ export function consumeSSE(url, payload, logId, progressWrapId, progressFillId, 
                 // berhasil, mis. Loop B+A).
                 if (!finalData || data.output) finalData = data;
                 logAppend(logId, `✓ ${data.output || "Selesai"} ${data.final_size || data.output_size || ""}`, "done");
-              } else if (data.status === "error") {
-                logAppend(logId, `✗ Error (code ${data.code})`, "error");
-                progressDone(progressWrapId, progressFillId, progressLabelId, "Error");
-                resolve({ ok: false, finalData: null });
               } else if (data.type === "step_start") {
                 logAppend(logId, `▶ ${data.label}`, "step");
               } else if (data.type === "step_done") {
@@ -152,7 +184,7 @@ export function consumeSSE(url, payload, logId, progressWrapId, progressFillId, 
       read();
     }).catch(err => {
       logAppend(logId, `✗ ${err.message}`, "error");
-      resolve({ ok: false, finalData: null });
+      resolve({ ok: false, error: err.message, finalData: null });
     });
   });
 }

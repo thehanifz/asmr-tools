@@ -31,12 +31,13 @@ fi
 source venv/bin/activate
 echo "[OK] venv aktif"
 
-# Cek SEMUA dependencies (bukan fastapi saja — finishing butuh PIL/Pillow;
-# kurang satu = install dari requirements lalu verifikasi ulang)
-if ! python -c "import fastapi, uvicorn, multipart, aiofiles, PIL" &>/dev/null; then
+# Cek SEMUA dependencies (pakai find_spec agar paket seperti kaggle tidak
+# memicu auth saat import; kurang satu = install dari requirements lalu
+# verifikasi ulang)
+if ! python -c "import importlib.util, sys; sys.exit(0 if all(importlib.util.find_spec(m) for m in ('fastapi','uvicorn','multipart','aiofiles','PIL','kaggle','six')) else 1)" &>/dev/null; then
     echo "[SETUP] Dependencies belum lengkap, menginstall dari requirements.txt..."
     pip install -r requirements.txt
-    if ! python -c "import fastapi, uvicorn, multipart, aiofiles, PIL" &>/dev/null; then
+    if ! python -c "import importlib.util, sys; sys.exit(0 if all(importlib.util.find_spec(m) for m in ('fastapi','uvicorn','multipart','aiofiles','PIL','kaggle','six')) else 1)" &>/dev/null; then
         echo "[ERROR] Dependencies masih belum lengkap setelah install!"
         exit 1
     fi

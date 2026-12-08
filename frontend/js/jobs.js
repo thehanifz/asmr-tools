@@ -10,6 +10,7 @@ const TYPE_PANEL = {
   'sound-layer': 'sound-layer',
   'video-pipeline': 'video',
   'loop-ba': 'loop-ba',
+  'kaggle-upscale': 'kaggle-upscale',
   'audio-loop': null, // tidak ada panel audio-loop; hanya tampil di daftar Jobs
 };
 const RESUMABLE = new Set(['interrupted', 'error', 'cancelled']);

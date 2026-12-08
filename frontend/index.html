@@ -835,11 +835,12 @@
       <div class="tool-body">
         <div class="field-group">
           <label class="field-label">Koneksi Kaggle</label>
-          <div style="display: flex; gap: 8px; align-items: center;">
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
             <button class="btn btn-secondary" id="kaggleStatusBtn">🔌 Uji Koneksi</button>
-            <span class="field-hint">Akun bersama thehanifz — kernel video-upscale-test, dataset upscale-test-videos.</span>
+            <button class="btn btn-secondary hidden" id="kaggleDisconnectBtn">⏹ Putuskan</button>
+            <span class="field-hint" id="kaggleAccountHint">Otomatis memakai akun pemilik KAGGLE_API_TOKEN (dataset &amp; script dibuat otomatis bila belum ada).</span>
           </div>
-          <div class="file-info hidden" id="kaggleStatusBox" style="margin-top: 8px; line-height: 1.7;"></div>
+          <div class="file-info hidden" id="kaggleStatusBox" style="margin-top: 8px; line-height: 1.7; flex-direction: column; gap: 4px;"></div>
         </div>
 
         <div class="field-group">

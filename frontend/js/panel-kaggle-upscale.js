@@ -8,12 +8,33 @@ import { toast, showFileInfo, consumeSSE } from './ui.js';
 export function initKaggleUpscale() {
   const $ = id => document.getElementById(id);
 
-  // ── Uji Koneksi ──────────────────────────────────────────────
+  // ── Uji Koneksi & Putuskan ───────────────────────────────────
+  const renderStatusLines = (box, lines, readyBadge = null) => {
+    if (!box) return;
+    box.innerHTML = '';
+    if (readyBadge) {
+      const head = document.createElement('div');
+      head.style.fontWeight = '700';
+      head.style.color = readyBadge.ok ? '#4ade80' : '#f87171';
+      head.textContent = readyBadge.text;
+      box.appendChild(head);
+    }
+    for (const text of lines) {
+      const row = document.createElement('div');
+      row.textContent = text;
+      box.appendChild(row);
+    }
+  };
+
   $('kaggleStatusBtn')?.addEventListener('click', async () => {
+    const btn = $('kaggleStatusBtn');
+    const disBtn = $('kaggleDisconnectBtn');
     const box = $('kaggleStatusBox');
+    if (btn) btn.disabled = true;
     if (box) {
       box.classList.remove('hidden');
-      box.innerHTML = 'Memeriksa koneksi ke Kaggle…';
+      box.classList.add('visible');
+      renderStatusLines(box, ['Memeriksa koneksi ke Kaggle…']);
     }
     try {
       const res = await fetch('/api/kaggle-upscale/status');
@@ -24,16 +45,56 @@ export function initKaggleUpscale() {
         `${mark(s.token_set)} Token API ${s.token_set ? 'terpasang di environment server' : 'BELUM terpasang di environment server'}`,
       ];
       if (s.token_set) {
-        lines.push(`${mark(s.dataset_status === 'ready')} Dataset thehanifz/upscale-test-videos: ${s.dataset_status || 'tidak terbaca'}`);
-        lines.push(`${mark(!!s.kernel_status)} Kernel thehanifz/video-upscale-test: ${s.kernel_status || 'tidak terbaca'}`);
+        if (s.owner) lines.push(`✓ Akun Kaggle aktif: ${s.owner}`);
+        const dsName = s.dataset || 'upscale-test-videos';
+        const knName = s.kernel || 'video-upscale-test';
+        const dsOk = s.dataset_status === 'ready' || (s.ready && !!s.dataset_status);
+        lines.push(`${mark(dsOk)} Dataset ${dsName}: ${s.dataset_status || 'tidak terbaca'}`);
+        lines.push(`${mark(!!s.kernel_status)} Kernel ${knName}: ${s.kernel_status || 'tidak terbaca'}`);
+        if (s.gpu_quota) {
+          lines.push(`ℹ Kuota GPU mingguan: sisa ${s.gpu_quota.remaining_hours} jam (terpakai ${s.gpu_quota.used_hours}/${s.gpu_quota.total_hours} jam)`);
+        }
         if (s.kernel_status === 'RUNNING' || s.kernel_status === 'QUEUED') {
-          lines.push('⚠ Ada run yang sedang berjalan/antre di kernel bersama — upscale baru akan menunggu giliran kuota.');
+          lines.push('⚠ Ada run yang sedang berjalan/antre di kernel — upscale baru akan menunggu giliran kuota.');
         }
       }
       if (s.error) lines.push(`⚠ ${s.error}`);
-      if (box) box.innerHTML = lines.join('<br>');
+      const badge = s.ready
+        ? { ok: true, text: (s.kernel_status === 'RUNNING' || s.kernel_status === 'QUEUED') ? '⚠ Terhubung ke Kaggle (antre run bersama)' : '✓ Siap untuk Upscale ke 4K' }
+        : { ok: false, text: '✗ Belum siap — periksa detail di bawah' };
+      renderStatusLines(box, lines, badge);
+      disBtn?.classList.remove('hidden');
     } catch (err) {
-      if (box) box.innerHTML = '✗ Gagal memeriksa: ' + err.message;
+      renderStatusLines(box, ['✗ Gagal memeriksa: ' + err.message], { ok: false, text: '✗ Koneksi gagal' });
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+
+  $('kaggleDisconnectBtn')?.addEventListener('click', async () => {
+    const disBtn = $('kaggleDisconnectBtn');
+    const box = $('kaggleStatusBox');
+    if (disBtn) disBtn.disabled = true;
+    try {
+      const res = await fetch('/api/kaggle-upscale/disconnect', { method: 'POST' });
+      const data = await res.json();
+      if (box) {
+        box.classList.remove('visible');
+        box.classList.add('hidden');
+        box.innerHTML = '';
+      }
+      disBtn?.classList.add('hidden');
+      const cancelled = data.cancelled_jobs?.length || 0;
+      toast(
+        cancelled
+          ? `Koneksi Kaggle diputus & ${cancelled} job aktif dibatalkan`
+          : 'Status koneksi Kaggle diputus',
+        'info'
+      );
+    } catch (err) {
+      toast('Gagal memutus koneksi: ' + err.message, 'error');
+    } finally {
+      if (disBtn) disBtn.disabled = false;
     }
   });
 
@@ -75,7 +136,7 @@ export function initKaggleUpscale() {
     $('kaggleProcess').disabled = true;
     $('kaggleDownloadBtn')?.classList.add('hidden');
     try {
-      const { ok, finalData } = await consumeSSE(
+      const { ok, error, finalData } = await consumeSSE(
         '/api/kaggle-upscale/render',
         { input_path: input },
         'kaggleLog',
@@ -91,7 +152,7 @@ export function initKaggleUpscale() {
           dlBtn.classList.remove('hidden');
         }
       } else {
-        toast('Upscale Kaggle gagal — lihat log', 'error');
+        toast(error || 'Upscale Kaggle gagal — lihat log', 'error');
       }
     } catch (err) {
       toast('Error: ' + err.message, 'error');

@@ -45,8 +45,9 @@ call venv\Scripts\activate.bat
 echo [OK] venv aktif
 
 :: Cek dan install dependencies (SEMUA modul wajib dicek, bukan fastapi
-:: saja — finishing butuh PIL/Pillow; kurang satu = install dari requirements)
-python -c "import fastapi, uvicorn, multipart, aiofiles, PIL" >nul 2>&1
+:: saja — pakai find_spec agar paket seperti kaggle tidak memicu auth
+:: saat import; kurang satu = install dari requirements)
+python -c "import importlib.util, sys; sys.exit(0 if all(importlib.util.find_spec(m) for m in ('fastapi','uvicorn','multipart','aiofiles','PIL','kaggle','six')) else 1)" >nul 2>&1
 if errorlevel 1 (
     echo [SETUP] Dependencies belum lengkap, menginstall dari requirements.txt...
     pip install -r requirements.txt
@@ -55,7 +56,7 @@ if errorlevel 1 (
         pause
         exit /b 1
     )
-    python -c "import fastapi, uvicorn, multipart, aiofiles, PIL" >nul 2>&1
+    python -c "import importlib.util, sys; sys.exit(0 if all(importlib.util.find_spec(m) for m in ('fastapi','uvicorn','multipart','aiofiles','PIL','kaggle','six')) else 1)" >nul 2>&1
     if errorlevel 1 (
         echo [ERROR] Dependencies masih belum lengkap setelah install!
         pause

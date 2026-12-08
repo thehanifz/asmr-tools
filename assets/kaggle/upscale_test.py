@@ -1,6 +1,6 @@
 # Video upscale proof: 720p -> Real-ESRGAN x4 -> downscale 4K (3840x2160), frames split across all GPUs.
 # Standalone RRDBNet (no basicsr). Workers are separate processes, one per GPU.
-import subprocess, sys, json, time, glob, pathlib, os
+import subprocess, sys, json, time, glob, pathlib, os, shutil, threading
 
 WORKER = r'''
 import torch, torch.nn as nn, torch.nn.functional as F
@@ -61,11 +61,12 @@ def tile_forward(model, img, tile=320, pad=12):
     out = torch.zeros((1, 3, h * 4, w * 4), dtype=img.dtype, device=img.device)
     for y in range(0, h, tile):
         for x in range(0, w, tile):
+            tw, th = min(tile, w - x), min(tile, h - y)
             x0, y0 = max(x - pad, 0), max(y - pad, 0)
-            x1, y1 = min(x + tile + pad, w), min(y + tile + pad, h)
+            x1, y1 = min(x + tw + pad, w), min(y + th + pad, h)
             patch = model(img[:, :, y0:y1, x0:x1])
             ox, oy = (x - x0) * 4, (y - y0) * 4
-            out[:, :, y * 4:(y + tile) * 4, x * 4:(x + tile) * 4] = patch[:, :, oy:oy + tile * 4, ox:ox + tile * 4]
+            out[:, :, y * 4:(y + th) * 4, x * 4:(x + tw) * 4] = patch[:, :, oy:oy + th * 4, ox:ox + tw * 4]
     return out
 
 gpu = int(sys.argv[1]); frames_dir, out_dir, weights, list_file = sys.argv[2:6]
@@ -93,20 +94,45 @@ for i in idxs:
     Image.fromarray((out * 255).round().astype(np.uint8)).save(
         pathlib.Path(out_dir) / f"{i:05d}.jpg", quality=92)
     done += 1
-    if done % 30 == 0:
+    if done == 1 or done % 30 == 0:
         print(f"gpu{gpu}: {done}/{len(idxs)} frames, {time.time()-t0:.0f}s, tiled={tiled}", flush=True)
 rep = {"gpu": gpu, "frames": done, "seconds": round(time.time() - t0, 1), "tiled": tiled}
 pathlib.Path(out_dir).joinpath(pathlib.Path(list_file).stem + ".json").write_text(json.dumps(rep))
 print("WORKER DONE", rep, flush=True)
 '''
 
+def probe_fps(video_path, default="24"):
+    try:
+        r = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "v:0",
+             "-show_entries", "stream=avg_frame_rate,r_frame_rate",
+             "-of", "json", video_path],
+            capture_output=True, text=True, timeout=15,
+        )
+        s = (json.loads(r.stdout or "{}").get("streams") or [{}])[0]
+        for key in ("avg_frame_rate", "r_frame_rate"):
+            val = s.get(key) or ""
+            if "/" in val:
+                num, den = val.split("/", 1)
+                if float(den) > 0 and float(num) > 0:
+                    return val
+            elif val and float(val) > 0:
+                return val
+    except Exception:
+        pass
+    return default
+
+
 summary = {"targets": []}
 TARGETS = ["clip2"]  # stems to process this run
 t_all = time.time()
 
 wpath = "/tmp/RealESRGAN_x4plus.pth"
-if not pathlib.Path(wpath).exists():
-    r = subprocess.run(["wget", "-q", "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth", "-O", wpath])
+if not pathlib.Path(wpath).exists() or pathlib.Path(wpath).stat().st_size < 10_000_000:
+    r = subprocess.run(
+        ["wget", "-q", "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth", "-O", wpath],
+        check=True,
+    )
     summary["weights_dl_rc"] = r.returncode
 summary["weights_mb"] = round(pathlib.Path(wpath).stat().st_size / 1e6, 1)
 
@@ -126,12 +152,20 @@ for video in all_mp4:
         continue
     vsum = {"input": video}
     t_v = time.time()
-    frames_dir = pathlib.Path(f"/tmp/frames_{stem}"); frames_dir.mkdir(exist_ok=True)
-    out_dir = pathlib.Path(f"/tmp/frames4k_{stem}"); out_dir.mkdir(exist_ok=True)
+    fps = probe_fps(video)
+    vsum["fps"] = fps
+    frames_dir = pathlib.Path(f"/tmp/frames_{stem}")
+    out_dir = pathlib.Path(f"/tmp/frames4k_{stem}")
+    shutil.rmtree(frames_dir, ignore_errors=True)
+    shutil.rmtree(out_dir, ignore_errors=True)
+    frames_dir.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    print(f"[kaggle] ekstrak frame {stem} ({fps} fps)...", flush=True)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-vsync", "0", str(frames_dir / "%05d.png")], check=True)
     frames = sorted(frames_dir.glob("*.png"))
     n = len(frames)
     vsum["frames"] = n
+    print(f"[kaggle] {n} frame diekstrak, mulai upscale di {ngpu} GPU...", flush=True)
     lists = []
     for g in range(ngpu):
         idxs = [i + 1 for i in range(n) if i % ngpu == g]
@@ -143,21 +177,38 @@ for video in all_mp4:
     for g in range(ngpu):
         env = dict(os.environ); env["CUDA_VISIBLE_DEVICES"] = str(g)
         pr = subprocess.Popen([sys.executable, "/tmp/worker.py", "0", str(frames_dir), str(out_dir), wpath, lists[g]],
-                              env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                              env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
         procs.append((g, pr))
+
+    def _pump_worker(proc):
+        if proc.stdout is None:
+            proc.wait()
+            return
+        for line in proc.stdout:
+            line = line.rstrip()
+            if line:
+                print(line, flush=True)
+        proc.wait()
+
+    threads = []
     for g, pr in procs:
-        out, _ = pr.communicate()
-        print(f"--- {stem} worker gpu{g} rc={pr.returncode} ---\n" + "\n".join(out.splitlines()[-4:]), flush=True)
+        th = threading.Thread(target=_pump_worker, args=(pr,), daemon=True)
+        th.start()
+        threads.append((g, pr, th))
+    for g, pr, th in threads:
+        th.join()
+        print(f"--- {stem} worker gpu{g} rc={pr.returncode} ---", flush=True)
         vsum[f"worker{g}_rc"] = pr.returncode
     vsum["upscale_seconds"] = round(time.time() - t_up, 1)
     vsum["workers"] = [json.loads((out_dir / f"list_{stem}_{g}.json").read_text()) for g in range(ngpu) if (out_dir / f"list_{stem}_{g}.json").exists()]
     done_frames = len(list(out_dir.glob("*.jpg")))
     vsum["upscaled_frames"] = done_frames
-    mid = out_dir / f"{n//2:05d}.jpg"
+    print(f"[kaggle] encode 4K mp4 ({done_frames}/{n} frame)...", flush=True)
+    mid = out_dir / f"{max(1, n // 2):05d}.jpg"
     if mid.exists():
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(mid), "-vf", "scale=3840:2160:flags=lanczos", f"/kaggle/working/sample_{stem}_4k.png"], check=False)
     final = f"/kaggle/working/upscaled_{stem}.mp4"
-    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", "24", "-i", str(out_dir / "%05d.jpg"),
+    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", fps, "-i", str(out_dir / "%05d.jpg"),
                         "-i", video, "-map", "0:v", "-map", "1:a?", "-vf", "scale=3840:2160:flags=lanczos",
                         "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-pix_fmt", "yuv420p",
                         "-c:a", "copy", "-shortest", final], capture_output=True, text=True)

@@ -3,3 +3,5 @@ uvicorn==0.29.0
 python-multipart==0.0.9
 aiofiles==23.2.1
 Pillow>=10.0
+kaggle>=1.7.4
+six

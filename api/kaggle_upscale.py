@@ -18,6 +18,12 @@ async def status():
     return kaggle_status()
 
 
+@router.post("/disconnect")
+async def disconnect():
+    from core.kaggle_upscale import disconnect_kaggle
+    return await disconnect_kaggle()
+
+
 @router.post("/render")
 async def render_kaggle_upscale(request: Request):
     from api.jobs import create_job_with_plan
@@ -43,11 +49,35 @@ async def render_kaggle_upscale(request: Request):
     )
 
 
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _is_allowed_download_path(path: str) -> bool:
+    from core.jobs import JOBS_DIR
+
+    full = os.path.realpath(path)
+    allowed_roots = [
+        os.path.realpath(os.path.join(_REPO_ROOT, "media")),
+        os.path.realpath(os.environ.get("ASMR_LIBRARY_DIR", os.path.join(_REPO_ROOT, "library"))),
+        os.path.realpath(JOBS_DIR),
+    ]
+    for root in allowed_roots:
+        try:
+            if os.path.commonpath([root, full]) == root and full != root:
+                return True
+        except ValueError:
+            continue
+    return False
+
+
 @router.get("/download")
 async def download_file(path: str = Query(..., description="Absolute path to file")):
     if not path:
         raise HTTPException(status_code=400, detail="Path is required")
-    if not os.path.exists(path):
+    if not _is_allowed_download_path(path):
+        raise HTTPException(status_code=403, detail="Akses path di luar folder media ditolak")
+    full = os.path.realpath(path)
+    if not os.path.isfile(full):
         raise HTTPException(status_code=404, detail="File not found")
-    filename = os.path.basename(path)
-    return FileResponse(path, media_type="application/octet-stream", filename=filename)
+    filename = os.path.basename(full)
+    return FileResponse(full, media_type="application/octet-stream", filename=filename)

@@ -43,6 +43,7 @@ JOB_TYPE_LABELS = {
     "video-pipeline": "Video Loop",
     "loop-ba": "Loop B+A",
     "audio-loop": "Audio Loop",
+    "kaggle-upscale": "Upscale Kaggle",
 }
 
 
