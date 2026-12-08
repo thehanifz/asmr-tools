@@ -31,13 +31,18 @@ fi
 source venv/bin/activate
 echo "[OK] venv aktif"
 
-# Install dependencies jika belum
-if ! python -c "import fastapi" &>/dev/null; then
-    echo "[SETUP] Menginstall dependencies..."
+# Cek SEMUA dependencies (bukan fastapi saja — finishing butuh PIL/Pillow;
+# kurang satu = install dari requirements lalu verifikasi ulang)
+if ! python -c "import fastapi, uvicorn, multipart, aiofiles, PIL" &>/dev/null; then
+    echo "[SETUP] Dependencies belum lengkap, menginstall dari requirements.txt..."
     pip install -r requirements.txt
-    echo "[OK] Dependencies terinstall"
+    if ! python -c "import fastapi, uvicorn, multipart, aiofiles, PIL" &>/dev/null; then
+        echo "[ERROR] Dependencies masih belum lengkap setelah install!"
+        exit 1
+    fi
+    echo "[OK] Dependencies terinstall lengkap"
 else
-    echo "[OK] Dependencies sudah terinstall"
+    echo "[OK] Dependencies sudah lengkap"
 fi
 
 echo

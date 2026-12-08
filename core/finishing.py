@@ -106,11 +106,23 @@ def compose_sound_lines(plan: dict) -> tuple[str, str]:
         if lab[0] not in seen:
             seen.add(lab[0])
             opts.append(lab)
-    intro_parts = [m[0] for m in mains] + [o[0] for o in opts]
-    intro = "  ·  ".join(intro_parts)
+    pairs = list(mains) + list(opts)
+    # Keluarga hujan diringkas jadi satu sebutan umum "Rain" (aturan Jons:
+    # varian rain on roof / rain on leaves / heavy rain tidak disebut satu-satu).
+    rain_idx = [i for i, p in enumerate(pairs) if "rain" in p[0].lower()]
+    if len(rain_idx) > 1:
+        pairs = [p for i, p in enumerate(pairs) if i not in rain_idx]
+        pairs.insert(rain_idx[0], ("Rain", "RAIN"))
+    # Label tunggal yang sudah tercakup label gabungan "X and ..." dibuang,
+    # mis. "Frogs" + "Frogs and crickets" -> cukup "Frogs and crickets"
+    # (aturan Jons: satu nama suara jangan ditulis dua kali).
+    keep = [i for i, p in enumerate(pairs)
+            if not any(j != i and q[0].startswith(p[0] + " and ")
+                       for j, q in enumerate(pairs))]
+    intro = "  ·  ".join(pairs[i][0] for i in keep)
     if opts and intro:
         intro += " in some segments"
-    thumb = "  ·  ".join([m[1] for m in mains] + [o[1] for o in opts])
+    thumb = "  ·  ".join(pairs[i][1] for i in keep)
     return intro, thumb
 
 

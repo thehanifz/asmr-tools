@@ -126,7 +126,11 @@ export function consumeSSE(url, payload, logId, progressWrapId, progressFillId, 
               if (data.log) {
                 logAppend(logId, data.log);
               } else if (data.status === "done" || data.status === "all_done") {
-                finalData = data;
+                // Event "done" penutup dari runner ffmpeg tidak membawa
+                // output — jangan timpa finalData yang sudah berisi output
+                // (pernah membuat panel melaporkan gagal padahal render
+                // berhasil, mis. Loop B+A).
+                if (!finalData || data.output) finalData = data;
                 logAppend(logId, `✓ ${data.output || "Selesai"} ${data.final_size || data.output_size || ""}`, "done");
               } else if (data.status === "error") {
                 logAppend(logId, `✗ Error (code ${data.code})`, "error");
@@ -137,7 +141,7 @@ export function consumeSSE(url, payload, logId, progressWrapId, progressFillId, 
               } else if (data.type === "step_done") {
                 logAppend(logId, `✓ ${data.label} — ${data.elapsed} · ${data.output_size}`, "done");
               } else if (data.type === "done") {
-                finalData = data;
+                if (!finalData || data.output) finalData = data;
                 logAppend(logId, `✓ ${data.output} · ${data.size} · ${data.elapsed}`, "done");
               }
             } catch {}

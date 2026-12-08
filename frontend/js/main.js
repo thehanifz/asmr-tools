@@ -9,13 +9,14 @@ import { initDenoise }    from './panel-denoise.js';
 import { initMerge }      from './panel-merge.js';
 import { initConcat }     from './panel-concat.js';
 import { initLoopBA }     from './panel-loop-ba.js';
+import { initKaggleUpscale } from './panel-kaggle-upscale.js';
 import { initThumbnail }  from './panel-thumbnail.js';
 import { initLive }       from './panel-live.js';
 import { initJobs }       from './jobs.js';
 import { AppState }       from './state.js';
 import { toast }          from './ui.js';
 
-const TOOLS = ['crop', 'concat', 'loop-ba', 'video', 'sound-layer', 'merge', 'extract', 'denoise', 'thumbnail', 'live', 'jobs'];
+const TOOLS = ['crop', 'concat', 'loop-ba', 'video', 'kaggle-upscale', 'sound-layer', 'merge', 'extract', 'denoise', 'thumbnail', 'live', 'jobs'];
 
 function activateTool(name) {
   TOOLS.forEach(t => {
@@ -32,6 +33,7 @@ document.querySelectorAll('.nav-item').forEach(btn => {
 initCrop();
 initConcat();
 initLoopBA();
+initKaggleUpscale();
 initVideo();
 initSoundLayer();
 initMerge();

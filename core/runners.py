@@ -1008,3 +1008,5 @@ def register_all_runners() -> None:
     register_runner("video-pipeline", run_video_pipeline)
     register_runner("loop-ba", run_loop_ba)
     register_runner("audio-loop", run_audio_loop)
+    from core.kaggle_upscale import run_kaggle_upscale
+    register_runner("kaggle-upscale", run_kaggle_upscale)

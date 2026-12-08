@@ -44,19 +44,26 @@ if not exist "venv\Scripts\activate.bat" (
 call venv\Scripts\activate.bat
 echo [OK] venv aktif
 
-:: Cek dan install dependencies
-python -c "import fastapi" >nul 2>&1
+:: Cek dan install dependencies (SEMUA modul wajib dicek, bukan fastapi
+:: saja — finishing butuh PIL/Pillow; kurang satu = install dari requirements)
+python -c "import fastapi, uvicorn, multipart, aiofiles, PIL" >nul 2>&1
 if errorlevel 1 (
-    echo [SETUP] Menginstall dependencies...
+    echo [SETUP] Dependencies belum lengkap, menginstall dari requirements.txt...
     pip install -r requirements.txt
     if errorlevel 1 (
         echo [ERROR] Gagal install dependencies!
         pause
         exit /b 1
     )
-    echo [OK] Dependencies terinstall
+    python -c "import fastapi, uvicorn, multipart, aiofiles, PIL" >nul 2>&1
+    if errorlevel 1 (
+        echo [ERROR] Dependencies masih belum lengkap setelah install!
+        pause
+        exit /b 1
+    )
+    echo [OK] Dependencies terinstall lengkap
 ) else (
-    echo [OK] Dependencies sudah terinstall
+    echo [OK] Dependencies sudah lengkap
 )
 
 :: Kill proses yang masih pakai port 8000
