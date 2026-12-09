@@ -86,5 +86,38 @@
     "size_str": "5.3 MB",
     "thumbnail": "media/video/thumbs/Untitled_Scene_12-08_10_47_06_1a622d29.jpg",
     "has_audio": true
+  },
+  {
+    "filename": "RIFE_1776313318_grok-video_-_Trim.mp4",
+    "title": "RIFE_1776313318_grok-video_-_Trim",
+    "duration": 19.917,
+    "width": 1280,
+    "height": 720,
+    "size": 24522434,
+    "size_str": "23.4 MB",
+    "thumbnail": "media/video/thumbs/RIFE_1776313318_grok-video_-_Trim.jpg",
+    "has_audio": false
+  },
+  {
+    "filename": "grok-video-Trim.mp4",
+    "title": "grok-video-Trim",
+    "duration": 21.455215,
+    "width": 1280,
+    "height": 720,
+    "size": 6514382,
+    "size_str": "6.2 MB",
+    "thumbnail": "media/video/thumbs/grok-video-Trim.jpg",
+    "has_audio": true
+  },
+  {
+    "filename": "upscaled_loop_ba_20261208_175043_gabung_20261208_174930_Untitled_Scene_12-08_10_47_06_1a622d29.mp4",
+    "title": "upscaled_loop_ba_20261208_175043_gabung_20261208_174930_Untitled_Scene_12-08_10_47_06_1a622d29",
+    "duration": 26.084,
+    "width": 3840,
+    "height": 2160,
+    "size": 85294469,
+    "size_str": "81.3 MB",
+    "thumbnail": "media/video/thumbs/upscaled_loop_ba_20261208_175043_gabung_20261208_174930_Untitled_Scene_12-08_10_47_06_1a622d29.jpg",
+    "has_audio": false
   }
 ]

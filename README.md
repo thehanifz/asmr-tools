@@ -53,6 +53,35 @@ ASMR intinya suara, jadi jalur audio diperbaiki dengan teknik dari repo ASMR lai
 
 ---
 
+## 📺 Integrasi YouTube (Live RTMP & Upload API)
+
+Repo ini mendukung dua alur kerja YouTube:
+
+1. **Live Streaming RTMP (via Web UI / `api/live.py`)**
+   - Streaming video + audio loop ke `rtmp://a.rtmp.youtube.com/live2` dengan auto-reconnect.
+   - Stream key dimasukkan langsung lewat UI dan **tidak pernah** disimpan ke disk, log, atau `.env`.
+   - Konfigurasi sesi terakhir (tanpa stream key) disimpan ke `ASMR_LIVE_SESSION_FILE` (lihat `env.example`).
+
+2. **Produksi & Upload Resumable YouTube Data API v3 (`youtube/`)**
+   - `youtube/produce_village_casaos.py` — skrip produksi CasaOS (loop klip 4K → merge mix → finishing → thumbnail → manifes JSON).
+   - `youtube/add_badge_4k.py` — menambahkan badge `4K` ke file thumbnail.
+   - `youtube/scripts/youtube_upload_resilient.py` — upload resumable via YouTube Data API v3 (`videos.insert` dengan retry backoff untuk koneksi lambat/putus, upload selalu `private`, pasang thumbnail, lalu menulis `videoId` ke manifes).
+   - `youtube/jobs/` — manifes metadata video (`title`, `description`, `tags`, `video_file`, `thumbnail_file`) — di-ignore Git.
+   - `youtube/output/` — hasil video & thumbnail siap upload — file media di-ignore Git.
+   - `youtube/secrets/` — menyimpan `client_secret.json` dan `token.json` (OAuth 2.0 scope `youtube.upload` & `youtube`) — **di-ignore oleh `.gitignore` dan jangan pernah di-commit**.
+
+### Menjalankan Upload YouTube via CLI
+
+Pastikan `youtube/secrets/client_secret.json` dan `youtube/secrets/token.json` tersedia serta dependensi Google API (`google-api-python-client`, `google-auth`) terpasang di `venv`, lalu jalankan:
+
+```bash
+./venv/bin/python youtube/scripts/youtube_upload_resilient.py youtube/jobs/<nama-manifes>.json
+```
+
+> **Konfigurasi Environment:** Salin `env.example` ke `.env` untuk menyetel `ASMR_JOBS_DIR`, `ASMR_LIVE_SESSION_FILE`, `KAGGLE_API_TOKEN`, atau HTTP Basic Auth (`ASMR_AUTH_USER` + `ASMR_AUTH_PASS_SHA256`). Jangan pernah menyimpan file `.env` atau isi `youtube/secrets/` ke repositori publik.
+
+---
+
 ## 🚀 Cara Pakai
 
 ### 1. Install dependencies
