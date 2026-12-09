@@ -395,13 +395,16 @@ def single_command(src: str, overlay: str, out: str, duration: float,
           f"[0:v]fade=t=in:st=0:d=2,fade=t=out:st={v_st:.3f}:d=5[vf];"
           "[vf][ov]overlay=0:0[vout];"
           f"[0:a]afade=t=in:st=0:d=3,afade=t=out:st={a_st:.3f}:d=10[aout]")
+    # Input gambar overlay WAJIB dibatasi -t: loop tak terbatas + -shortest
+    # membuat ffmpeg 5.1 menggiling nyaris tanpa akhir (kasus preview danau
+    # 15 dtk di CasaOS, 9 Des 2026: 44 menit CPU tanpa selesai).
     return ["ffmpeg", "-y", "-v", "error",
-            "-i", src, "-loop", "1", "-i", overlay,
+            "-i", src, "-loop", "1", "-t", f"{duration:.4f}", "-i", overlay,
             "-filter_complex", fc, "-map", "[vout]", "-map", "[aout]",
             "-c:v", "libx264", "-crf", "19", "-preset", "medium",
             "-profile:v", "high", "-pix_fmt", "yuv420p", "-r", f"{fps:g}",
             "-c:a", "aac", "-b:a", "320k", "-ar", str(sample_rate),
-            "-shortest", out]
+            "-t", f"{duration:.4f}", out]
 
 
 def plan_segments(duration: float, kfs_head: list[float],
