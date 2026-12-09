@@ -176,23 +176,9 @@ async def library_delete_file(path: str):
     return {"status": "success", "deleted": full}
 
 
-@router.get("/library/stream")
-async def library_stream(path: str, request: Request, dl: int = 0):
-    """Range-capable streaming for media/ files (result preview).
-
-    The /media StaticFiles mount in this Starlette version ignores
-    Range requests, so browsers cannot seek in long videos. This
-    endpoint serves media/video + media/audio files with proper
-    206 partial responses. dl=1 forces a download disposition.
-    """
-    media_root = os.path.realpath(os.path.join(REPO_ROOT, "media"))
-    full = os.path.realpath(path)
-    if not full.startswith(media_root + os.sep) or not os.path.isfile(full):
-        return JSONResponse({"error": "Berkas di luar folder media"}, status_code=403)
+def _stream_file(full, request, dl=0):
+    """Range-capable streaming response for one media file."""
     ext = os.path.splitext(full)[1].lower()
-    if ext not in VIDEO_EXTS | AUDIO_EXTS | IMAGE_EXTS:
-        return JSONResponse({"error": "Bukan berkas media"}, status_code=400)
-
     size = os.path.getsize(full)
     range_header = request.headers.get("range", "")
     start, end = 0, size - 1
@@ -234,6 +220,125 @@ async def library_stream(path: str, request: Request, dl: int = 0):
                   or ("video/mp4" if ext in VIDEO_EXTS else "audio/mpeg"))
     return StreamingResponse(_chunks(), status_code=status,
                              headers=headers, media_type=media_type)
+
+
+@router.get("/library/stream")
+async def library_stream(path: str, request: Request, dl: int = 0):
+    """Range-capable streaming for media/ files (result preview).
+
+    The /media StaticFiles mount in this Starlette version ignores
+    Range requests, so browsers cannot seek in long videos. This
+    endpoint serves media/video + media/audio files with proper
+    206 partial responses. dl=1 forces a download disposition.
+    """
+    media_root = os.path.realpath(os.path.join(REPO_ROOT, "media"))
+    full = os.path.realpath(path)
+    if not full.startswith(media_root + os.sep) or not os.path.isfile(full):
+        return JSONResponse({"error": "Berkas di luar folder media"}, status_code=403)
+    ext = os.path.splitext(full)[1].lower()
+    if ext not in VIDEO_EXTS | AUDIO_EXTS | IMAGE_EXTS:
+        return JSONResponse({"error": "Bukan berkas media"}, status_code=400)
+    return _stream_file(full, request, dl)
+
+
+# ── Browser-playable preview ─────────────────────────────────────
+# Chrome cannot decode every codec that ffmpeg/YouTube accept (e.g.
+# MPEG-4 Part 2 from RIFE exports shows a black player). For those
+# files the preview endpoint serves a cached H.264 proxy (first
+# PREVIEW_SECONDS, small frame) while processing keeps the original.
+PREVIEW_DIR = os.path.join(REPO_ROOT, "media", "previews")
+PREVIEW_SECONDS = 180
+_WEB_PLAYABLE = {
+    ".mp4": {"h264"},
+    ".m4v": {"h264"},
+    ".mov": {"h264"},
+    ".webm": {"vp8", "vp9", "av1"},
+}
+_codec_cache = {}
+
+
+def _probe_video_codec(path):
+    try:
+        st = os.stat(path)
+        key = (path, int(st.st_mtime), st.st_size)
+    except OSError:
+        return None
+    if key in _codec_cache:
+        return _codec_cache[key]
+    codec = None
+    try:
+        out = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "v:0",
+             "-show_entries", "stream=codec_name", "-of", "csv=p=0", path],
+            capture_output=True, text=True, timeout=20,
+        )
+        codec = out.stdout.strip().splitlines()[0].strip() or None
+    except Exception:
+        codec = None
+    _codec_cache[key] = codec
+    return codec
+
+
+def _preview_file(full):
+    """Cached H.264 proxy for a non-web-playable video (or None)."""
+    import hashlib
+    import time as _time
+
+    st = os.stat(full)
+    key = hashlib.sha1(
+        f"{full}:{int(st.st_mtime)}:{st.st_size}".encode()).hexdigest()[:16]
+    os.makedirs(PREVIEW_DIR, exist_ok=True)
+    target = os.path.join(PREVIEW_DIR, key + ".mp4")
+    if os.path.isfile(target):
+        return target
+    tmp = target + ".tmp.mp4"
+    if os.path.exists(tmp):
+        # Another request is generating it; wait briefly for the rename.
+        for _ in range(60):
+            _time.sleep(2)
+            if os.path.isfile(target):
+                return target
+        return None
+    cmd = [
+        "ffmpeg", "-y", "-v", "error", "-i", full,
+        "-t", str(PREVIEW_SECONDS),
+        "-vf", "scale='min(854,iw)':-2",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p",
+        "-preset", "veryfast", "-crf", "28",
+        "-c:a", "aac", "-b:a", "96k",
+        "-movflags", "+faststart", tmp,
+    ]
+    try:
+        subprocess.run(cmd, capture_output=True, timeout=900, check=True)
+        os.replace(tmp, target)
+        return target
+    except Exception:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        return None
+
+
+@router.get("/library/preview")
+async def library_preview(path: str, request: Request):
+    """Player feed: original when the browser can decode it, else a
+    generated H.264 preview proxy. Processing always uses the original."""
+    media_root = os.path.realpath(os.path.join(REPO_ROOT, "media"))
+    full = os.path.realpath(path)
+    if not full.startswith(media_root + os.sep) or not os.path.isfile(full):
+        return JSONResponse({"error": "Berkas di luar folder media"}, status_code=403)
+    ext = os.path.splitext(full)[1].lower()
+    if ext not in VIDEO_EXTS | AUDIO_EXTS | IMAGE_EXTS:
+        return JSONResponse({"error": "Bukan berkas media"}, status_code=400)
+    if ext in VIDEO_EXTS:
+        codec = _probe_video_codec(full)
+        playable = _WEB_PLAYABLE.get(ext, set())
+        if codec is not None and codec not in playable:
+            proxy = _preview_file(full)
+            if proxy:
+                return _stream_file(proxy, request)
+    return _stream_file(full, request)
 
 
 @router.get("/library/sounds")

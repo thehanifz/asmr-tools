@@ -45,7 +45,7 @@ function createAudioLayer(path = "", volume = 100, pan = "center") {
 export function mediaUrl(path) {
   const norm = (path || "").replace(/\\/g, "/");
   if (!norm.includes("/media/")) return "";
-  return `/api/library/stream?path=${encodeURIComponent(path)}`;
+  return `/api/library/preview?path=${encodeURIComponent(path)}`;
 }
 
 /** Show the finished merge in the result player + download button. */

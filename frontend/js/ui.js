@@ -77,7 +77,7 @@ export function showFileInfo(infoId, info, path = "") {
   // melayani berkas di folder media/, jadi path di luar itu aman
   // (server menolaknya) — player cukup tidak akan bisa memutar.
   if (path && (info.has_video || info.has_audio)) {
-    const src = `/api/library/stream?path=${encodeURIComponent(path)}`;
+    const src = `/api/library/preview?path=${encodeURIComponent(path)}`;
     const wrap = document.createElement("div");
     wrap.style.cssText = "flex-basis:100%;width:100%;margin-top:8px;";
     if (info.has_video) {
